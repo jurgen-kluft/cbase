@@ -17,7 +17,8 @@
 
 namespace ncore
 {
-    class out_writer_t : public nrunes::iwriter_t
+
+    class out_writer_t : public iwriter_t
     {
     public:
         inline out_writer_t() {}
@@ -25,8 +26,7 @@ namespace ncore
         virtual s32 vwrite(uchar32 c)
         {
             utf32::rune str[2] = {c, 0};
-            crunes_t    src    = utf32::make_crunes(str, 0, 1, 1);
-            return write_utf32(src);
+            return write_utf32(str, 0, 1);
         }
 
         virtual s32 vwrite(const char* str)
@@ -57,18 +57,17 @@ namespace ncore
 
         virtual s32 vwrite(const char* str, const char* end)
         {
-            crunes_t src = ascii::make_crunes(str, end);
-            return write_ascii(src) != 0;
+            return write_ascii(str, 0, (u32)(end - str));
         }
 
-        virtual s32 vwrite(crunes_t const& str)
+        virtual s32 vwrite(str_t const& str)
         {
             switch (str.m_type)
             {
-                case ascii::TYPE: return write_ascii(str);
-                case ucs2::TYPE: return write_utf16(str);
-                case utf16::TYPE: return write_utf16(str);
-                case utf32::TYPE: return write_utf32(str);
+                case ascii::TYPE: return write_ascii(str.m_ascii, str.m_str, str.m_end);
+                case ucs2::TYPE: return write_utf16(str.m_ucs2, str.m_str, str.m_end);
+                case utf16::TYPE: return write_utf16(str.m_utf16, str.m_str, str.m_end);
+                case utf32::TYPE: return write_utf32(str.m_utf32, str.m_str, str.m_end);
                 default:  //@todo: UTF-8
                     break;
             }
@@ -113,14 +112,14 @@ namespace ncore
             }
         }
 
-        static s32 write_ascii(const crunes_t& str)
+        static s32 write_ascii(const char* str, u32 str_start, u32 str_end)
         {
             const s32 maxlen = 124;
             uchar16   str16[maxlen + 4];
 
             s32           l   = 0;
-            ascii::pcrune src = &str.m_ascii[str.m_str];
-            ascii::pcrune end = &str.m_ascii[str.m_end];
+            ascii::pcrune src = str;
+            ascii::pcrune end = str + str_end;
             while (src < end)
             {
                 uchar16* dst16 = (uchar16*)str16;
@@ -140,14 +139,14 @@ namespace ncore
             return l;
         }
 
-        static s32 write_utf16(const crunes_t& str)
+        static s32 write_utf16(const utf16::pcrune str, u32 str_start, u32 str_end)
         {
             const s32 maxlen = 124;
             uchar16   str16[maxlen + 4];
 
             s32           l   = 0;
-            utf16::pcrune src = &str.m_utf16[str.m_str];
-            utf16::pcrune end = &str.m_utf16[str.m_end];
+            utf16::pcrune src = str + str_start;
+            utf16::pcrune end = str + str_end;
             while (src < end)
             {
                 uchar16* dst16 = (uchar16*)str16;
@@ -167,14 +166,14 @@ namespace ncore
             return l;
         }
 
-        static s32 write_utf32(const crunes_t& str)
+        static s32 write_utf32(const utf32::pcrune str, u32 str_start, u32 str_end)
         {
             const s32 maxlen = 124;
             uchar16   str16[maxlen + 4];
 
             s32           l   = 0;
-            utf32::pcrune src = &str.m_utf32[str.m_str];
-            utf32::pcrune end = &str.m_utf32[str.m_end];
+            utf32::pcrune src = str + str_start;
+            utf32::pcrune end = str + str_end;
             while (src < end)
             {
                 uchar16* dst16 = (uchar16*)str16;
@@ -202,26 +201,25 @@ namespace ncore
 
         virtual void writeln()
         {
-            ascii::rune line32[] = {'\r', 0};
-            crunes_t    line     = ascii::make_crunes(line32, line32 + 1);
-            out_writer_t::write_ascii(line);
+            ascii::rune line[] = {'\r', 0};
+            out_writer_t::write_ascii(line,0,1);
         }
 
-        virtual s32 write(const crunes_t& str)
+        virtual s32 write(const str_t& str)
         {
             switch (str.m_type)
             {
-                case ascii::TYPE: return out_writer_t::write_ascii(str);
-                case ucs2::TYPE: return out_writer_t::write_utf16(str);
-                case utf16::TYPE: return out_writer_t::write_utf16(str);
-                case utf32::TYPE: return out_writer_t::write_utf32(str);
+                case ascii::TYPE: return out_writer_t::write_ascii(str.m_ascii, str.m_str, str.m_end);
+                case ucs2::TYPE: return out_writer_t::write_utf16(str.m_ucs2, str.m_str, str.m_end);
+                case utf16::TYPE: return out_writer_t::write_utf16(str.m_utf16, str.m_str, str.m_end);
+                case utf32::TYPE: return out_writer_t::write_utf32(str.m_utf32, str.m_str, str.m_end);
                 default:  //@todo: UTF-8
                     break;
             }
             return 0;
         }
 
-        virtual s32 write(const crunes_t& str, const va_t* argv, s32 argc)
+        virtual s32 write(const str_t& str, const va_t* argv, s32 argc)
         {
             out_writer_t dstwriter;
             vzprintf(&dstwriter, str, argv, argc);
